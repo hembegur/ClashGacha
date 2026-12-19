@@ -1,0 +1,6 @@
+/Packages/
+/ServerPackages/
+/DevPackages/
+/*.rbxl
+/*.rbxlx
+/sourcemap.json
