@@ -26,6 +26,7 @@ function TroopView.new(snapshot: Network.Snapshot, folder: Folder): View
 	model:SetAttribute("TroopId", snapshot.id)
 	model:SetAttribute("Side", snapshot.side)
 	model:SetAttribute("Lane", snapshot.lane)
+	model:SetAttribute("Weight", snapshot.weight)
 	local humanoid = assert(model:FindFirstChildOfClass("Humanoid"), "TestDummy is missing its Humanoid")
 	humanoid.MaxHealth = snapshot.maxHealth
 	humanoid.Health = snapshot.health

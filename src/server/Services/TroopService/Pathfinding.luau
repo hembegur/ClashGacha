@@ -4,7 +4,7 @@ local Pathfinding = {}
 Pathfinding.__index = Pathfinding
 
 type Graph = { [Vector3]: { Vector3 } }
-export type Pathfinder = typeof(setmetatable({ neighbors = {} :: Graph }, Pathfinding))
+export type Pathfinder = typeof(setmetatable({ neighbors = {} :: Graph, pitch = 0 }, Pathfinding))
 
 function Pathfinding.new(tileCenters: { [Instance]: Vector3 }, pitch: number): Pathfinder
 	local neighbors: Graph = {}
@@ -25,7 +25,43 @@ function Pathfinding.new(tileCenters: { [Instance]: Vector3 }, pitch: number): P
 			end
 		end
 	end
-	return setmetatable({ neighbors = neighbors }, Pathfinding)
+	return setmetatable({ neighbors = neighbors, pitch = pitch }, Pathfinding)
+end
+
+-- Walking and contact pushes both start in a known cell. Slide along closed
+-- edges, keeping the troop's footprint on the bank or bridge.
+function Pathfinding.Constrain(self: Pathfinder, cell: Vector3, position: Vector3, radius: number): (Vector3, Vector3)
+	local pitch = self.pitch
+	local inset = pitch / 2 - radius
+	local dx = position.X - cell.X
+	local dz = position.Z - cell.Z
+	local xStep = Vector3.xAxis * (math.sign(dx) * pitch)
+	local zStep = Vector3.zAxis * (math.sign(dz) * pitch)
+	local x = math.min(math.abs(dx), pitch)
+	local z = math.min(math.abs(dz), pitch)
+
+	if x > inset and not self.neighbors[cell + xStep] then
+		x = inset
+	end
+	if z > inset and not self.neighbors[cell + zStep] then
+		z = inset
+	end
+	if x > inset and z > inset and not self.neighbors[cell + xStep + zStep] then
+		if x < z then
+			x = inset
+		else
+			z = inset
+		end
+	end
+
+	local nextCell = cell
+	if x > pitch / 2 then
+		nextCell += xStep
+	end
+	if z > pitch / 2 then
+		nextCell += zStep
+	end
+	return cell + Vector3.new(math.sign(dx) * x, 0, math.sign(dz) * z), nextCell
 end
 
 -- A* in studs. Diagonal edges cost their actual length, just as in movement.

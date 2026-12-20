@@ -28,7 +28,7 @@ function MatchService.Start(self: Match)
 	self.troops:Start()
 
 	local lastRequest: { [Player]: { [string]: number } } = {}
-	self.connections:Add(Network.State.OnServerEvent:Connect(function(player, request, side, tile)
+	self.connections:Add(Network.State.OnServerEvent:Connect(function(player, request, side, tile, heavy)
 		local times: { [string]: number } = lastRequest[player] or {}
 		local now = os.clock()
 		if request == "Ready" then
@@ -50,7 +50,7 @@ function MatchService.Start(self: Match)
 		end
 		times[side] = now
 		lastRequest[player] = times
-		self.troops:Spawn(side, tile)
+		self.troops:Spawn(side, tile, if heavy == true then 3 else nil)
 	end))
 	self.connections:Add(Players.PlayerRemoving:Connect(function(player)
 		lastRequest[player] = nil

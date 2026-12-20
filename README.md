@@ -13,6 +13,8 @@ Run `rojo build -o ClashGacha.rbxlx` to generate a standalone place file for loc
 
 Press **Play** in Studio and focus the game viewport. Hover over a bank or bridge and press **F** for a red North troop or **G** for a blue South troop. Place one of each near the same bridge to watch a duel. The server accepts up to 32 active troops on walkable tiles.
 
+Hold **Shift** with **F** or **G** to spawn a heavy test troop. Try **F** and **Shift+G** on the same tile. Both have a 1-stud collision radius. In open space, the weight-1 troop moves three times as far as the weight-3 troop when they separate. You can inspect each rig's `Weight` attribute in the client view.
+
 The server clones `ReplicatedStorage.Models.Maps.GrayTestArena` and simulates each troop as data. [Pathfinding](src/server/Services/TroopService/Pathfinding.luau) uses eight-way A* routing with diagonal corner checks. Troops pursue nearby enemies and despawn at zero health or on reaching the opposite end of their lane. Edit the prototype stats in [TroopClass](src/server/Services/TroopService/TroopClass.luau).
 
 ### Check movement replication

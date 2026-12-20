@@ -23,6 +23,7 @@ export type Snapshot = {
 	side: string,
 	lane: string,
 	health: number,
+	weight: number,
 	maxHealth: number,
 	position: Vector3,
 	facing: Vector3,

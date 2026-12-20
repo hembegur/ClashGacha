@@ -41,7 +41,9 @@ function TroopTestController.Start()
 			end
 			local tile = tileUnderCursor()
 			if tile then
-				Network.State:FireServer("Spawn", side, tile)
+				local heavy = UserInputService:IsKeyDown(Enum.KeyCode.LeftShift)
+					or UserInputService:IsKeyDown(Enum.KeyCode.RightShift)
+				Network.State:FireServer("Spawn", side, tile, heavy)
 			end
 		end)
 		action.Parent = context
