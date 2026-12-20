@@ -2,7 +2,16 @@
   "name": "ClashGacha",
   "tree": {
     "$className": "DataModel",
+    "Workspace": {
+      "SpawnLocation": {
+        "$path": "assets/SpawnLocation.rbxm"
+      }
+    },
     "ReplicatedStorage": {
+      "Models": {
+        "$path": "assets/Models",
+        "$ignoreUnknownInstances": true
+      },
       "Shared": {
         "$path": "src/shared"
       },
