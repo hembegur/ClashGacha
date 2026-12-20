@@ -11,14 +11,15 @@ Run `rojo build -o ClashGacha.rbxlx` to generate a standalone place file for loc
 
 ## Test a match
 
-Press **Play** in Studio and focus the game viewport. The server clones `ReplicatedStorage.Models.Maps.GrayTestArena` into Workspace at startup. The following shortcuts spawn copies of `ReplicatedStorage.Models.Troops.TestDummy` in Studio.
+Press **Play** in Studio and focus the game viewport. Hover over a bank or bridge and press **F** for a red North troop or **G** for a blue South troop. Place one of each near the same bridge to watch a duel. The server accepts up to 32 active troops on walkable tiles.
 
-| Team | Left bridge | Right bridge |
-| --- | --- | --- |
-| North (red) | Q | E |
-| South (blue) | Z | C |
+The server clones `ReplicatedStorage.Models.Maps.GrayTestArena` and simulates each troop as data. [Pathfinding](src/server/Services/TroopService/Pathfinding.luau) uses eight-way A* routing with diagonal corner checks. Troops pursue nearby enemies and despawn at zero health or on reaching the opposite end of their lane. Edit the prototype stats in [TroopClass](src/server/Services/TroopService/TroopClass.luau).
 
-Press **Q** and **Z** to watch a duel. Each dummy follows the walkable grid, pursues nearby enemies, and deals melee damage. Troops despawn at zero health or on reaching the opposite end of their lane. The test allows up to 32 active troops. Edit the prototype stats in [TroopClass](src/server/Modules/TroopClass.luau).
+### Check movement replication
+
+[TroopNetwork](src/shared/Modules/TroopNetwork.luau) sends initial state, spawns, health changes, and removals through a reliable `RemoteEvent`. While troops are active, an `UnreliableRemoteEvent` sends full position and facing updates at a target of 15 Hz. Clients discard stale frames and interpolate between poses.
+
+In Studio's **Client** view, select `Workspace.Troops` to inspect `MotionUpdatesPerSecond` and `MotionBufferBytesPerSecond`. The latter measures received motion buffers before transport overhead or compression. Each troop adds 20 bytes per update. The rigs exist only on clients.
 
 The arena, dummy, and player spawn are stored as Rojo assets under `assets/`. To keep Studio model edits across builds, export the edited template back to its corresponding `.rbxm` file.
 
@@ -38,7 +39,7 @@ Rojo syncs `src/server` to `ServerScriptService.Server`, `src/client` to `Starte
 
 1. Create a PascalCase `.luau` file in the folder that owns the code and add `--!strict`. Rojo turns plain `.luau` files into ModuleScripts.
 2. Use a class with `.new(...)` for objects with their own state or resources. Keep stateless helpers as functions. Export any types callers need from the module that defines them.
-3. For services and controllers, require the module from the corresponding `Main.server.luau` or `Main.client.luau`. Pass dependencies into `.new(...)`, then call `:Start()` for modules that subscribe to events or begin work. Keep the startup order explicit in the entry script.
+3. Put each service in `src/server/Services/<ServiceName>/init.luau` alongside its supporting modules. Rojo exposes the folder as a ModuleScript named after the service. Require services and controllers from the relevant entry script or owning service, pass dependencies into `.new(...)`, then call `:Start()`.
 4. Give objects that own connections or other resources a `:Destroy()` method. Call it when the owner tears down the object.
 
 [`ConnectionGroup`](src/shared/Modules/ConnectionGroup.luau) is a small class you can use or copy when writing your own modules. In an object that owns event connections, create a group in the constructor, add connections when you subscribe, and destroy the group during cleanup.

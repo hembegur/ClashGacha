@@ -1,6 +1,6 @@
 --!strict
 
-local ArenaGrid = require(script.Parent.ArenaGrid)
+local Pathfinding = require(script.Parent.Pathfinding)
 
 local TroopClass = {}
 TroopClass.__index = TroopClass
@@ -18,10 +18,12 @@ local stats = table.freeze({
 })
 
 type State = {
-	model: Model,
-	humanoid: Humanoid,
+	id: number,
+	health: number,
+	lane: string,
+	facing: Vector3,
 	side: string,
-	grid: ArenaGrid.ArenaGrid,
+	pathfinder: Pathfinding.Pathfinder,
 	position: Vector3,
 	cell: Vector3,
 	destination: Vector3,
@@ -29,48 +31,25 @@ type State = {
 	goal: Vector3?,
 	readyAt: number,
 	nextHitAt: number,
-	attacking: Humanoid?,
+	attacking: number?,
 }
 export type Troop = typeof(setmetatable({} :: State, TroopClass))
 
-local function face(self: Troop, direction: Vector3)
-	local root = self.position + Vector3.yAxis * (3 * self.model:GetScale())
-	self.model:PivotTo(CFrame.lookAlong(root, direction))
-end
-
-function TroopClass.new(template: Model, grid: ArenaGrid.ArenaGrid, side: string, lane: string): Troop
-	local start, destination = grid:Endpoints(side, lane)
-	local model = template:Clone()
-	model:ScaleTo(0.7)
-	model:SetAttribute("Side", side)
-	model:SetAttribute("Lane", lane)
-	local humanoid = assert(model:FindFirstChildOfClass("Humanoid"))
-	humanoid.MaxHealth = stats.Hitpoints
-	humanoid.Health = stats.Hitpoints
-	humanoid.DisplayName = side
-	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOn
-	humanoid.BreakJointsOnDeath = false
-	humanoid.EvaluateStateMachine = false
-	local root = assert(model.PrimaryPart)
-	root.Anchored = true
-	for _, part in model:GetChildren() do
-		if part:IsA("BasePart") then
-			part.CanCollide = false
-		end
-	end
-	local colors = assert(model:FindFirstChildOfClass("BodyColors"))
-	colors.HeadColor3 = Color3.fromRGB(221, 224, 231)
-	colors.LeftArmColor3 = colors.HeadColor3
-	colors.RightArmColor3 = colors.HeadColor3
-	colors.LeftLegColor3 = Color3.fromRGB(54, 60, 76)
-	colors.RightLegColor3 = colors.LeftLegColor3
-	colors.TorsoColor3 = if side == "North" then Color3.fromRGB(234, 87, 75) else Color3.fromRGB(58, 140, 238)
-
-	local self: Troop = setmetatable({
-		model = model,
-		humanoid = humanoid,
+function TroopClass.new(
+	id: number,
+	pathfinder: Pathfinding.Pathfinder,
+	side: string,
+	lane: string,
+	start: Vector3,
+	destination: Vector3
+): Troop
+	return setmetatable({
+		id = id,
+		health = stats.Hitpoints,
 		side = side,
-		grid = grid,
+		lane = lane,
+		facing = if side == "North" then Vector3.zAxis else -Vector3.zAxis,
+		pathfinder = pathfinder,
 		position = start,
 		cell = start,
 		destination = destination,
@@ -80,12 +59,22 @@ function TroopClass.new(template: Model, grid: ArenaGrid.ArenaGrid, side: string
 		nextHitAt = 0,
 		attacking = nil,
 	}, TroopClass)
-	face(self, destination - start)
-	return self
+end
+
+function TroopClass.Snapshot(self: Troop)
+	return {
+		id = self.id,
+		side = self.side,
+		lane = self.lane,
+		health = self.health,
+		maxHealth = stats.Hitpoints,
+		position = self.position,
+		facing = self.facing,
+	}
 end
 
 function TroopClass.IsAlive(self: Troop): boolean
-	return self.model.Parent ~= nil and self.humanoid.Health > 0
+	return self.health > 0
 end
 
 function TroopClass.HasArrived(self: Troop): boolean
@@ -111,7 +100,7 @@ local function advance(self: Troop, goal: Vector3, dt: number)
 	while remaining > 0 do
 		-- Finish the current edge before rerouting, so turns stay on the grid.
 		if self.goal ~= goal and self.position == self.cell then
-			self.path = self.grid:Path(self.cell, goal)
+			self.path = self.pathfinder:Path(self.cell, goal)
 			self.goal = goal
 		end
 		local waypoint = self.path[#self.path]
@@ -120,15 +109,15 @@ local function advance(self: Troop, goal: Vector3, dt: number)
 		end
 		local delta = waypoint - self.position
 		if delta.Magnitude - remaining > 0.00001 then
-			self.position += delta.Unit * remaining
-			face(self, delta)
+			self.facing = delta.Unit
+			self.position += self.facing * remaining
 			return
 		end
 		remaining -= delta.Magnitude
 		self.position = waypoint
 		self.cell = waypoint
 		table.remove(self.path)
-		face(self, delta)
+		self.facing = delta.Unit
 	end
 end
 
@@ -139,15 +128,15 @@ function TroopClass.Step(self: Troop, troops: { Troop }, now: number, dt: number
 
 	local target, distance = nearestEnemy(self, troops)
 	if target and distance <= stats.AttackRange then
-		if self.attacking ~= target.humanoid then
-			self.attacking = target.humanoid
+		if self.attacking ~= target.id then
+			self.attacking = target.id
 			self.nextHitAt = math.max(self.nextHitAt, now + stats.FirstHitDelay)
 			if distance > 0 then
-				face(self, target.position - self.position)
+				self.facing = (target.position - self.position).Unit
 			end
 		end
 		if now >= self.nextHitAt then
-			target.humanoid:TakeDamage(stats.Damage)
+			target.health = math.max(0, target.health - stats.Damage)
 			self.nextHitAt = now + stats.HitInterval
 		end
 		return
@@ -155,10 +144,6 @@ function TroopClass.Step(self: Troop, troops: { Troop }, now: number, dt: number
 
 	self.attacking = nil
 	advance(self, if target then target.cell else self.destination, dt)
-end
-
-function TroopClass.Destroy(self: Troop)
-	self.model:Destroy()
 end
 
 return TroopClass
